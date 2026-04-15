@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ICETurntable</title>
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 'nunito': ['Nunito', 'sans-serif'] },
+                    colors: { pastel: { pink: '#FFD1DC', blue: '#AEC6CF', green: '#77DD77', yellow: '#FDFD96', purple: '#C3B1E1' } },
+                    boxShadow: {
+                        'cute': '0 10px 25px -5px rgba(255, 105, 180, 0.2), 0 8px 10px -6px rgba(255, 105, 180, 0.1)',
+                        'inner-cute': 'inset 0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                        'tool': '0 4px 0px rgba(255, 183, 178, 1)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(-45deg, #FF9A9E, #FECFEF, #A1C4FD, #C2E9FB);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            min-height: 100vh;
+            touch-action: manipulation;
+        }
+
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        input[type="color"] {
+            -webkit-appearance: none; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; padding: 0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #FFB7B2; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FF9A9E; }
+
+        @keyframes jellyPop { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.05); opacity: 1; } 70% { transform: scale(0.95); } 100% { transform: scale(1); opacity: 1; } }
+        .modal-animate { animation: jellyPop 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+
+        #confettiCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; }
+
+        .wheel-container::after {
+            content: ''; position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+            border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 35px solid #FF5E7E; z-index: 10; filter: drop-shadow(0px 4px 2px rgba(0,0,0,0.2));
+        }
+
+        .text-stroke-cute { -webkit-text-stroke: 1px rgba(0,0,0,0.1); text-shadow: 2px 2px 0px rgba(0,0,0,0.05); }
+
+        .tool-btn { transition: all 0.1s; }
+        .tool-btn:active { transform: translateY(4px); box-shadow: 0 0px 0px rgba(255, 183, 178, 1); }
+    </style>
+</head>
+<body class="text-gray-700 pb-10">
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- 右上角音效開關 -->
+    <button id="soundToggle" class="fixed top-4 right-4 z-40 bg-white/80 backdrop-blur p-3 rounded-full shadow-md text-pink-500 hover:scale-110 transition">
+        <i class="fa-solid fa-volume-high text-xl" id="soundIcon"></i>
+    </button>
+
+    <div class="container mx-auto px-4 pt-8 md:pt-12 max-w-6xl">
+
+        <div class="text-center mb-6">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-white drop-shadow-md tracking-wider mb-2">
+                <i class="fa-solid fa-star text-yellow-300 animate-pulse"></i> ICETurntable <i class="fa-solid fa-wand-magic-sparkles text-yellow-300"></i>
+            </h1>
+        </div>
+
+        <div class="flex flex-col lg:flex-row gap-6 items-center lg:items-start justify-center">
+
+            <!-- 轉盤區塊 -->
+            <div class="w-full max-w-md lg:max-w-lg lg:w-1/2 flex justify-center relative select-none">
+                <div class="relative w-full aspect-square bg-white/40 p-4 rounded-full shadow-2xl backdrop-blur-md">
+                    <div class="relative w-full h-full rounded-full bg-white shadow-inner-cute border-8 border-white wheel-container">
+                        <canvas id="wheelCanvas" class="w-full h-full rounded-full"></canvas>
+
+                        <button id="spinBtn" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2
+                                       w-20 h-20 md:w-24 md:h-24 bg-gradient-to-tr from-pink-400 to-pink-300
+                                       text-white font-bold text-xl md:text-2xl rounded-full shadow-cute
+                                       border-4 border-white hover:scale-110 active:scale-95 transition-all duration-200 z-20 flex flex-col items-center justify-center">
+                            <span>GO!</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 控制項區塊 -->
+            <div class="w-full max-w-md lg:max-w-lg lg:w-1/2 bg-white/95 backdrop-blur-xl rounded-3xl shadow-xl p-5 md:p-6 flex flex-col max-h-[650px]">
+
+                <!-- 神級工具列 (4顆按鈕) -->
+                <div class="grid grid-cols-4 gap-2 mb-5">
+                    <button onclick="openModal('bulkModal')" class="tool-btn flex flex-col items-center justify-center bg-pink-50 border-2 border-pink-200 text-pink-500 rounded-xl py-2 shadow-tool">
+                        <i class="fa-solid fa-file-lines text-lg mb-1"></i><span class="text-[10px] font-bold">批量匯入</span>
+                    </button>
+                    <button onclick="openModal('presetModal')" class="tool-btn flex flex-col items-center justify-center bg-blue-50 border-2 border-blue-200 text-blue-500 rounded-xl py-2 shadow-[0_4px_0_#bfdbfe]">
+                        <i class="fa-solid fa-gift text-lg mb-1"></i><span class="text-[10px] font-bold">主題模板</span>
+                    </button>
+                    <button onclick="openModal('saveModal')" class="tool-btn flex flex-col items-center justify-center bg-purple-50 border-2 border-purple-200 text-purple-500 rounded-xl py-2 shadow-[0_4px_0_#e9d5ff]">
+                        <i class="fa-solid fa-floppy-disk text-lg mb-1"></i><span class="text-[10px] font-bold">儲存讀取</span>
+                    </button>
+                    <button onclick="openModal('historyModal')" class="tool-btn flex flex-col items-center justify-center bg-yellow-50 border-2 border-yellow-200 text-yellow-600 rounded-xl py-2 shadow-[0_4px_0_#fef08a]">
+                        <i class="fa-solid fa-scroll text-lg mb-1"></i><span class="text-[10px] font-bold">歷史紀錄</span>
+                    </button>
+                </div>
+
+                <!-- 新增項目表單 -->
+                <div class="flex items-center gap-2 mb-4 bg-gray-50 p-2 rounded-2xl border border-gray-200">
+                    <input type="color" id="itemColor" value="#FFB7B2" title="選擇顏色" class="flex-shrink-0">
+                    <input type="text" id="itemName" placeholder="輸入選項名稱..."
+                           class="flex-1 w-full bg-white border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:border-pink-400 focus:ring-1 focus:ring-pink-200 font-semibold text-gray-600 text-sm">
+                    <button id="addBtn" class="bg-pink-400 hover:bg-pink-500 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0 transition-transform active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+
+                <!-- 項目清單 (支援權重) -->
+                <div class="flex flex-col mb-2 px-1">
+                    <div class="flex justify-between text-xs text-gray-400 font-bold mb-1">
+                        <span>選項 (可調整機率權重)</span>
+                        <span>總數: <span id="itemCountDisplay">0</span></span>
+                    </div>
+                </div>
+                <div class="flex-1 overflow-y-auto pr-2 rounded-xl">
+                    <ul id="itemList" class="space-y-2 pb-2">
+                        <!-- JS 動態產生 -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈出視窗群：中獎結果 -->
+    <div id="winnerModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden flex items-center justify-center z-50">
+        <div class="relative bg-[#fffaf0] border-4 border-pink-300 rounded-[2rem] p-6 pt-12 max-w-sm w-[90%] text-center shadow-[8px_8px_0px_#ffb7b2] modal-animate">
+            <div class="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-yellow-100 border-4 border-yellow-400 rounded-full w-20 h-20 flex items-center justify-center shadow-[0_4px_0_#fbbf24] animate-bounce z-10">
+                <i class="fa-solid fa-trophy text-3xl text-yellow-500"></i>
+            </div>
+            <div class="relative z-0">
+                <h3 class="text-lg font-bold text-pink-400 mb-1 tracking-widest">✨ 恭喜中獎 ✨</h3>
+                <div class="bg-white border-2 border-dashed border-pink-300 rounded-2xl py-6 px-2 my-4 shadow-inner overflow-hidden">
+                    <p id="winnerText" class="text-3xl md:text-4xl font-black text-pink-500 text-stroke-cute break-words"></p>
+                </div>
+                <div class="flex flex-col gap-3 mt-4">
+                    <button onclick="closeModal('winnerModal')" class="bg-pink-400 border-2 border-pink-500 rounded-xl text-white font-bold text-lg py-2 px-4 shadow-[0_4px_0_#db2777] active:shadow-[0_0px_0_#db2777] active:translate-y-[4px] transition-all w-full">
+                        太棒了！ <i class="fa-solid fa-check"></i>
+                    </button>
+                    <!-- 淘汰制按鈕 -->
+                    <button onclick="removeWinnerAndContinue()" class="bg-gray-200 border-2 border-gray-300 rounded-xl text-gray-600 font-bold text-sm py-2 px-4 shadow-[0_4px_0_#9ca3af] active:shadow-[0_0px_0_#9ca3af] active:translate-y-[4px] transition-all w-full hover:bg-red-100 hover:text-red-500 hover:border-red-300">
+                        🗑️ 移除此選項並繼續
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈出視窗：批量匯入 -->
+    <div id="bulkModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-[90%] shadow-2xl modal-animate relative">
+            <button onclick="closeModal('bulkModal')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            <h3 class="text-xl font-bold text-gray-700 mb-4"><i class="fa-solid fa-file-lines text-pink-400"></i> 批量匯入選項</h3>
+            <p class="text-xs text-gray-500 mb-2">請貼上名單，每行一個名稱：</p>
+            <textarea id="bulkInput" class="w-full h-40 bg-gray-50 border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-pink-300 resize-none text-sm" placeholder="例如：&#10;麥當勞&#10;肯德基&#10;摩斯漢堡"></textarea>
+            <div class="flex gap-2 mt-4">
+                <button onclick="applyBulk(false)" class="flex-1 bg-blue-100 text-blue-600 font-bold py-2 rounded-xl hover:bg-blue-200 text-sm">追加到現有</button>
+                <button onclick="applyBulk(true)" class="flex-1 bg-pink-400 text-white font-bold py-2 rounded-xl shadow-md hover:bg-pink-500 text-sm">覆蓋並取代</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈出視窗：主題模板 -->
+    <div id="presetModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-[90%] shadow-2xl modal-animate relative">
+            <button onclick="closeModal('presetModal')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            <h3 class="text-xl font-bold text-gray-700 mb-4"><i class="fa-solid fa-gift text-blue-400"></i> 內建靈感模板</h3>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="loadPreset('food')" class="bg-orange-50 border-2 border-orange-200 text-orange-600 rounded-xl p-3 font-bold hover:bg-orange-100"><i class="fa-solid fa-burger block text-2xl mb-1"></i>午餐吃什麼</button>
+                <button onclick="loadPreset('drink')" class="bg-teal-50 border-2 border-teal-200 text-teal-600 rounded-xl p-3 font-bold hover:bg-teal-100"><i class="fa-solid fa-mug-hot block text-2xl mb-1"></i>飲料喝什麼</button>
+                <button onclick="loadPreset('game')" class="bg-purple-50 border-2 border-purple-200 text-purple-600 rounded-xl p-3 font-bold hover:bg-purple-100"><i class="fa-solid fa-masks-theater block text-2xl mb-1"></i>真心話大冒險</button>
+                <button onclick="loadPreset('colors')" class="bg-rose-50 border-2 border-rose-200 text-rose-600 rounded-xl p-3 font-bold hover:bg-rose-100"><i class="fa-solid fa-palette block text-2xl mb-1"></i>馬卡龍色系</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈出視窗：儲存/讀取 -->
+    <div id="saveModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-[90%] shadow-2xl modal-animate relative">
+            <button onclick="closeModal('saveModal')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            <h3 class="text-xl font-bold text-gray-700 mb-4"><i class="fa-solid fa-floppy-disk text-purple-400"></i> 儲存與讀取</h3>
+
+            <div class="mb-4 p-3 bg-purple-50 rounded-xl border border-purple-100">
+                <p class="text-xs font-bold text-purple-800 mb-2">將目前的轉盤存檔：</p>
+                <div class="flex gap-2">
+                    <input type="text" id="saveNameInput" placeholder="幫轉盤取個名字..." class="flex-1 px-2 py-1 text-sm border rounded">
+                    <button onclick="saveCurrentWheel()" class="bg-purple-400 text-white px-3 py-1 rounded font-bold text-sm">儲存</button>
+                </div>
+            </div>
+
+            <p class="text-xs font-bold text-gray-500 mb-2">已儲存的轉盤 (存在瀏覽器)：</p>
+            <div class="max-h-40 overflow-y-auto" id="savedWheelsList">
+                <!-- JS 動態產生 -->
+                <div class="text-center text-gray-400 text-sm py-4">目前沒有存檔喔</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈出視窗：歷史紀錄 -->
+    <div id="historyModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-[90%] shadow-2xl modal-animate relative">
+            <button onclick="closeModal('historyModal')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fa-solid fa-xmark text-2xl"></i></button>
+            <h3 class="text-xl font-bold text-gray-700 mb-4"><i class="fa-solid fa-scroll text-yellow-500"></i> 抽獎紀錄</h3>
+            <p class="text-xs text-gray-400 mb-2">只顯示本次網頁開啟後的紀錄</p>
+            <ul id="historyList" class="max-h-60 overflow-y-auto space-y-2">
+                <!-- JS 動態產生 -->
+                <div class="text-center text-gray-400 text-sm py-8">還沒有抽出任何結果喔</div>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心資料結構 ---
+        let items = [
+            { id: 1, name: '蜜桃粉', color: '#FFD1DC', weight: 1 },
+            { id: 2, name: '蘋果綠', color: '#E2F0CB', weight: 1 },
+            { id: 3, name: '薄荷綠', color: '#B5EAD7', weight: 1 },
+            { id: 4, name: '奶油橘', color: '#FFDAC1', weight: 1 }
+        ];
+        let history = [];
+        let currentWinnerId = null;
+
+        const pastelColors = ['#FFD1DC', '#AEC6CF', '#77DD77', '#FDFD96', '#C3B1E1', '#FFB7B2', '#E2F0CB', '#B5EAD7', '#FFDAC1'];
+        function getRandomColor() { return pastelColors[Math.floor(Math.random() * pastelColors.length)]; }
+
+        // --- 音效系統 (Web Audio API) ---
+        let soundEnabled = true;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        document.getElementById('soundToggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').className = soundEnabled ? "fa-solid fa-volume-high text-xl" : "fa-solid fa-volume-xmark text-xl text-gray-400";
+        });
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // 短促的「噠」聲
+        function playTickSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.05);
+
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // 中獎的「登愣」聲
+        function playWinSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            const notes = [440, 554.37, 659.25, 880]; // A major chord
+            notes.forEach((freq, i) => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+                    osc.start(); osc.stop(audioCtx.currentTime + 1);
+                }, i * 100);
+            });
+        }
+
+        // --- DOM & Canvas ---
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentRotation = 0;
+        let isSpinning = false;
+        let lastTickIndex = -1;
+
+        function resizeCanvas() {
+            const size = canvas.parentElement.clientWidth;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.scale(dpr, dpr);
+            drawWheel();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 繪製支援權重的轉盤 ---
+        let sliceAngles = []; // 儲存每個區塊的起始和結束角度，用來計算指針位置
+
+        function drawWheel() {
+            const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+            const size = canvas.width / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, size, size);
+
+            if (items.length === 0 || totalWeight === 0) {
+                ctx.beginPath(); ctx.arc(size/2, size/2, size/2, 0, 2 * Math.PI);
+                ctx.fillStyle = '#f3f4f6'; ctx.fill();
+                ctx.fillStyle = '#9ca3af'; ctx.font = '20px Nunito'; ctx.textAlign = 'center'; ctx.fillText('請新增選項', size/2, size/2);
+                return;
+            }
+
+            const center = size / 2;
+            const radius = size / 2;
+            let currentAngle = currentRotation;
+            sliceAngles = [];
+
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const sliceAngle = (item.weight / totalWeight) * 2 * Math.PI;
+                const startAngle = currentAngle;
+                const endAngle = currentAngle + sliceAngle;
+
+                sliceAngles.push({ index: i, start: startAngle, end: endAngle, item: item });
+
+                // 畫扇形
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = item.color;
+                ctx.fill();
+
+                // 邊界
+                ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+
+                // 寫字
+                ctx.save();
+                ctx.translate(center, center);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#4a5568';
+
+                // 依據佔比縮小字體
+                let fontSize = 24;
+                if(sliceAngle < Math.PI / 6) fontSize = 16;
+                if(sliceAngle < Math.PI / 12) fontSize = 12;
+                ctx.font = `bold ${fontSize}px Nunito`;
+
+                let text = item.name;
+                if (text.length > 8) text = text.substring(0, 7) + '...';
+
+                ctx.shadowColor = "rgba(255,255,255,0.8)"; ctx.shadowBlur = 4; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
+                ctx.fillText(text, radius - 30, 0);
+                ctx.restore();
+
+                currentAngle += sliceAngle;
+            }
+        }
+
+        // --- 核心旋轉邏輯與滴答聲 ---
+        function spin() {
+            if (isSpinning || items.length === 0) return;
+            initAudio(); // 確保使用者互動後解鎖音效
+            isSpinning = true;
+
+            const spinDuration = 4000 + Math.random() * 2000;
+            const spinRevolutions = 5 + Math.random() * 5;
+            const targetRotation = currentRotation + (spinRevolutions * 2 * Math.PI);
+            const startTime = performance.now();
+            const startRotation = currentRotation;
+
+            // 重置 tick 偵測
+            lastTickIndex = getCurrentPointerIndex(currentRotation);
+
+            function easeOutCubic(t, b, c, d) { t /= d; t--; return c * (t * t * t + 1) + b; }
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                if (elapsed < spinDuration) {
+                    currentRotation = easeOutCubic(elapsed, startRotation, targetRotation - startRotation, spinDuration);
+                    drawWheel();
+
+                    // 偵測是否跨越區塊發出 tick 聲
+                    const currentIndex = getCurrentPointerIndex(currentRotation);
+                    if (currentIndex !== lastTickIndex && currentIndex !== -1) {
+                        playTickSound();
+                        lastTickIndex = currentIndex;
+                    }
+
+                    requestAnimationFrame(animate);
+                } else {
+                    currentRotation = targetRotation;
+                    drawWheel();
+                    isSpinning = false;
+                    determineWinner();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // 計算指針當前指在哪個區塊 (指針在正上方，即 1.5 * PI)
+        function getCurrentPointerIndex(rotation) {
+            if(items.length === 0) return -1;
+            const pointerAngleAbs = (1.5 * Math.PI - rotation) % (2 * Math.PI);
+            const pointerAngle = pointerAngleAbs < 0 ? pointerAngleAbs + 2 * Math.PI : pointerAngleAbs;
+
+            const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+            let currentA = 0;
+            for(let i=0; i<items.length; i++) {
+                const sliceA = (items[i].weight / totalWeight) * 2 * Math.PI;
+                if(pointerAngle >= currentA && pointerAngle < currentA + sliceA) {
+                    return i;
+                }
+                currentA += sliceA;
+            }
+            return 0;
+        }
+
+        function determineWinner() {
+            const index = getCurrentPointerIndex(currentRotation);
+            const winner = items[index];
+            currentWinnerId = winner.id;
+
+            // 加入歷史紀錄
+            const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            history.unshift({ time, name: winner.name, color: winner.color });
+            renderHistory();
+
+            document.getElementById('winnerText').textContent = winner.name;
+            document.getElementById('winnerText').style.color = winner.color;
+            openModal('winnerModal');
+            playWinSound();
+            fireConfetti();
+        }
+
+        function removeWinnerAndContinue() {
+            if(currentWinnerId !== null) {
+                if(items.length <= 1) {
+                    alert("這是最後一個選項了喔！");
+                    return;
+                }
+                items = items.filter(i => i.id !== currentWinnerId);
+                renderList();
+            }
+            closeModal('winnerModal');
+        }
+
+        // --- 清單與權重管理 ---
+        function renderList() {
+            const list = document.getElementById('itemList');
+            list.innerHTML = '';
+            document.getElementById('itemCountDisplay').textContent = items.length;
+
+            items.forEach((item) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between bg-white p-2 rounded-xl border border-gray-100 shadow-sm transition-all text-sm';
+                li.innerHTML = `
+                    <div class="flex items-center gap-2 overflow-hidden flex-1">
+                        <div class="w-6 h-6 rounded-full shadow-inner flex-shrink-0 border-2 border-white" style="background-color: ${item.color};"></div>
+                        <span class="font-bold text-gray-700 truncate" title="${item.name}">${item.name}</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <!-- 權重控制 -->
+                        <div class="flex items-center bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
+                            <button onclick="changeWeight(${item.id}, -1)" class="w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-600">-</button>
+                            <span class="w-6 text-center text-xs font-bold text-pink-500">${item.weight}</span>
+                            <button onclick="changeWeight(${item.id}, 1)" class="w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-600">+</button>
+                        </div>
+                        <button onclick="removeItem(${item.id})" class="text-gray-300 hover:text-red-400 p-1.5 rounded-lg transition-colors">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+            drawWheel();
+        }
+
+        window.changeWeight = function(id, delta) {
+            if(isSpinning) return;
+            const item = items.find(i => i.id === id);
+            if(item) {
+                item.weight += delta;
+                if(item.weight < 1) item.weight = 1; // 最小權重為1
+                if(item.weight > 20) item.weight = 20; // 最大限制防爆版
+                renderList();
+            }
+        }
+
+        function addItem() {
+            if(isSpinning) return;
+            const name = document.getElementById('itemName').value.trim();
+            const color = document.getElementById('itemColor').value;
+            if (name) {
+                items.push({ id: Date.now() + Math.random(), name: name, color: color, weight: 1 });
+                document.getElementById('itemName').value = '';
+                document.getElementById('itemColor').value = getRandomColor();
+                renderList();
+                const listEl = document.getElementById('itemList');
+                listEl.parentElement.scrollTop = listEl.parentElement.scrollHeight;
+            }
+        }
+
+        window.removeItem = function(id) {
+            if(isSpinning) return;
+            if(items.length <= 1) { alert("至少要保留一個選項喔！"); return; }
+            items = items.filter(item => item.id !== id);
+            renderList();
+        }
+
+        document.getElementById('spinBtn').addEventListener('click', spin);
+        document.getElementById('addBtn').addEventListener('click', addItem);
+        document.getElementById('itemName').addEventListener('keypress', (e) => { if (e.key === 'Enter') addItem(); });
+
+        // --- Modals 工具區 ---
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); stopConfetti(); }
+
+        // 1. 批量匯入
+        window.applyBulk = function(overwrite) {
+            const lines = document.getElementById('bulkInput').value.split('\n').map(l => l.trim()).filter(l => l !== '');
+            if(lines.length === 0) return;
+            if(overwrite) items = [];
+            lines.forEach(name => {
+                items.push({ id: Date.now() + Math.random(), name: name, color: getRandomColor(), weight: 1 });
+            });
+            document.getElementById('bulkInput').value = '';
+            closeModal('bulkModal');
+            renderList();
+        }
+
+        // 2. 主題模板
+        const presets = {
+            food: ['麥當勞', '肯德基', '滷肉飯', '火鍋', '拉麵', '吃泡麵', '隨便', '減肥不吃'],
+            drink: ['五十嵐', '可不可', '迷客夏', '清心', '水', '便利商店', '星巴克'],
+            game: ['跟左邊的人告白', '喝一杯水', '學貓叫', '伏地挺身10下', '講一個笑話', '給右邊的人100元']
+        };
+        window.loadPreset = function(type) {
+            if (type === 'colors') {
+                items = [
+                    { id: Date.now() + 1, name: '蜜桃粉', color: '#FFB7B2', weight: 1 },
+                    { id: Date.now() + 2, name: '蘋果綠', color: '#E2F0CB', weight: 1 },
+                    { id: Date.now() + 3, name: '薄荷綠', color: '#B5EAD7', weight: 1 },
+                    { id: Date.now() + 4, name: '奶油橘', color: '#FFDAC1', weight: 1 },
+                    { id: Date.now() + 5, name: '丁香紫', color: '#C7CEEA', weight: 1 },
+                    { id: Date.now() + 6, name: '檸檬黃', color: '#FDFD96', weight: 1 }
+                ];
+            } else {
+                items = presets[type].map(name => ({ id: Date.now() + Math.random(), name: name, color: getRandomColor(), weight: 1 }));
+            }
+            closeModal('presetModal');
+            renderList();
+        }
+
+        // 3. 儲存與讀取 (LocalStorage)
+        function loadSavedWheels() {
+            const list = document.getElementById('savedWheelsList');
+            try {
+                const saved = JSON.parse(localStorage.getItem('cuteWheels') || '[]');
+                if(saved.length === 0) {
+                    list.innerHTML = '<div class="text-center text-gray-400 text-sm py-4">目前沒有存檔喔</div>';
+                    return;
+                }
+                list.innerHTML = saved.map((s, idx) => `
+                    <div class="flex justify-between items-center bg-gray-50 p-2 mb-2 rounded border">
+                        <span class="font-bold text-gray-600 truncate flex-1">${s.name} <span class="text-xs text-gray-400">(${s.items.length}項)</span></span>
+                        <div class="flex gap-1">
+                            <button onclick="restoreWheel(${idx})" class="bg-purple-100 text-purple-600 px-2 py-1 rounded text-xs hover:bg-purple-200">讀取</button>
+                            <button onclick="deleteSavedWheel(${idx})" class="bg-red-100 text-red-600 px-2 py-1 rounded text-xs hover:bg-red-200"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch(e) { list.innerHTML = '讀取失敗'; }
+        }
+
+        window.saveCurrentWheel = function() {
+            const name = document.getElementById('saveNameInput').value.trim() || '未命名轉盤';
+            if(items.length === 0) { alert("轉盤是空的！"); return; }
+            let saved = JSON.parse(localStorage.getItem('cuteWheels') || '[]');
+            saved.push({ name, items: JSON.parse(JSON.stringify(items)) });
+            localStorage.setItem('cuteWheels', JSON.stringify(saved));
+            document.getElementById('saveNameInput').value = '';
+            loadSavedWheels();
+        }
+
+        window.restoreWheel = function(idx) {
+            const saved = JSON.parse(localStorage.getItem('cuteWheels') || '[]');
+            if(saved[idx]) {
+                items = saved[idx].items;
+                closeModal('saveModal');
+                renderList();
+            }
+        }
+
+        window.deleteSavedWheel = function(idx) {
+            let saved = JSON.parse(localStorage.getItem('cuteWheels') || '[]');
+            saved.splice(idx, 1);
+            localStorage.setItem('cuteWheels', JSON.stringify(saved));
+            loadSavedWheels();
+        }
+
+        // 綁定打開儲存 modal 時刷新列表
+        document.querySelector('[onclick="openModal(\'saveModal\')"]').addEventListener('click', loadSavedWheels);
+
+        // 4. 歷史紀錄
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            if(history.length === 0) return;
+            list.innerHTML = history.map(h => `
+                <li class="flex items-center gap-3 p-2 bg-gray-50 rounded-lg border border-gray-100">
+                    <span class="text-xs text-gray-400 w-10">${h.time}</span>
+                    <div class="w-4 h-4 rounded-full" style="background-color: ${h.color};"></div>
+                    <span class="font-bold text-gray-700">${h.name}</span>
+                </li>
+            `).join('');
+        }
+        document.querySelector('[onclick="openModal(\'historyModal\')"]').addEventListener('click', renderHistory);
+
+
+        // --- 豪華版 Confetti (含 Emoji) ---
+        const confettiCtx = document.getElementById('confettiCanvas').getContext('2d');
+        let confettis = [];
+        let animationId;
+        const emojis = ['🌟', '✨', '🎉', '🍔', '💖', '💰', '🎵', '🎈'];
+
+        function fireConfetti() {
+            const canvasW = window.innerWidth; const canvasH = window.innerHeight;
+            document.getElementById('confettiCanvas').width = canvasW; document.getElementById('confettiCanvas').height = canvasH;
+            confettis = [];
+            for (let i = 0; i < 150; i++) {
+                confettis.push({
+                    x: canvasW / 2, y: canvasH / 2 + 100,
+                    vx: (Math.random() - 0.5) * 25, vy: (Math.random() - 1) * 20 - 5,
+                    size: Math.random() * 12 + 6,
+                    color: pastelColors[Math.floor(Math.random() * pastelColors.length)],
+                    rot: Math.random() * 360, rotSpeed: (Math.random() - 0.5) * 10,
+                    isEmoji: Math.random() > 0.8, // 20% 機率是 Emoji
+                    emoji: emojis[Math.floor(Math.random() * emojis.length)]
+                });
+            }
+            if(animationId) cancelAnimationFrame(animationId);
+            renderConfetti();
+        }
+
+        function stopConfetti() {
+            if(animationId) cancelAnimationFrame(animationId);
+            confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        }
+
+        function renderConfetti() {
+            const canvasW = window.innerWidth; const canvasH = window.innerHeight;
+            confettiCtx.clearRect(0, 0, canvasW, canvasH);
+            let active = false;
+            confettis.forEach(c => {
+                c.x += c.vx; c.y += c.vy; c.vy += 0.4; c.rot += c.rotSpeed;
+                if (c.y < canvasH + 50) {
+                    active = true;
+                    confettiCtx.save();
+                    confettiCtx.translate(c.x, c.y);
+                    confettiCtx.rotate(c.rot * Math.PI / 180);
+                    if(c.isEmoji) {
+                        confettiCtx.font = `${c.size * 1.5}px Arial`;
+                        confettiCtx.textAlign = 'center'; confettiCtx.textBaseline = 'middle';
+                        confettiCtx.fillText(c.emoji, 0, 0);
+                    } else {
+                        confettiCtx.fillStyle = c.color;
+                        confettiCtx.fillRect(-c.size/2, -c.size/2, c.size, c.size * 0.6);
+                    }
+                    confettiCtx.restore();
+                }
+            });
+            if (active && !document.getElementById('winnerModal').classList.contains('hidden')) {
+                animationId = requestAnimationFrame(renderConfetti);
+            } else {
+                confettiCtx.clearRect(0, 0, canvasW, canvasH);
+            }
+        }
+
+        // --- 初始化 ---
+        document.fonts.ready.then(() => {
+            resizeCanvas();
+            renderList();
+        });
+
+    </script>
+</body>
+</html>
