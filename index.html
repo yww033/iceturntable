@@ -87,11 +87,13 @@
 
         <div class="flex flex-col lg:flex-row gap-6 items-center lg:items-start justify-center">
 
-            <!-- 轉盤區塊 -->
-            <div class="w-full max-w-md lg:max-w-lg lg:w-1/2 flex justify-center relative select-none">
-                <div class="relative w-full aspect-square bg-white/40 p-4 rounded-full shadow-2xl backdrop-blur-md">
+            <!-- 轉盤區塊：加入 shrink-0 防止被擠壓！ -->
+            <div class="w-full max-w-md lg:max-w-lg lg:w-1/2 flex justify-center relative select-none shrink-0">
+                <!-- 加入 id="wheelWrapper" 讓 JS 可以強制鎖定正方形 -->
+                <div id="wheelWrapper" class="relative w-full aspect-square bg-white/40 p-4 rounded-full shadow-2xl backdrop-blur-md">
                     <div class="relative w-full h-full rounded-full bg-white shadow-inner-cute border-8 border-white wheel-container">
-                        <canvas id="wheelCanvas" class="w-full h-full rounded-full"></canvas>
+                        <!-- 加入 block 防止下方出現幽靈空白 -->
+                        <canvas id="wheelCanvas" class="w-full h-full rounded-full block"></canvas>
 
                         <button id="spinBtn" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2
                                        w-20 h-20 md:w-24 md:h-24 bg-gradient-to-tr from-pink-400 to-pink-300
@@ -311,7 +313,16 @@
         let isSpinning = false;
         let lastTickIndex = -1;
 
+        // 終極防禦：用 JS 強制把高度鎖死跟寬度一樣
         function resizeCanvas() {
+            const wrapper = document.getElementById('wheelWrapper');
+            if (wrapper) {
+                // 取得當下的實際寬度
+                const currentWidth = wrapper.getBoundingClientRect().width;
+                // 強制把高度設定為等於寬度 (完美正方形)
+                wrapper.style.height = currentWidth + 'px';
+            }
+
             const size = canvas.parentElement.clientWidth;
             const dpr = window.devicePixelRatio || 1;
             canvas.width = size * dpr;
@@ -704,8 +715,11 @@
 
         // --- 初始化 ---
         document.fonts.ready.then(() => {
-            resizeCanvas();
-            renderList();
+            // 延遲一點點繪製，確保手機瀏覽器已經算好寬度
+            setTimeout(() => {
+                resizeCanvas();
+                renderList();
+            }, 100);
         });
 
     </script>
